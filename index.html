@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>nOte pace | Connect & Chat</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { font-family: 'Tajawal', sans-serif; background: #05060b; color: #ced4da; font-size: 15px; overflow-x: hidden; }
+        .glass { background: rgba(255, 255, 255, 0.02); backdrop-filter: blur(25px); border: 1px solid rgba(255, 255, 255, 0.05); }
+        .accent-gradient { background: linear-gradient(135deg, #7c3aed, #2563eb); }
+        .page-layer { position: fixed; inset: 0; background: #05060b; transform: translateX(100%); transition: 0.5s cubic-bezier(0.4, 0, 0.2, 1); z-index: 100; overflow-y: auto; }
+        .show-layer { transform: translateX(0); }
+        .auth-input { width: 100%; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.05); border-radius: 1.5rem; padding: 18px; outline: none; color: white; font-size: 16px; }
+        video { border-radius: 1.5rem; width: 100%; margin-top: 15px; max-height: 380px; object-fit: cover; background: #000; }
+        .verify-badge { color: #3b82f6; font-size: 14px; margin-right: 4px; }
+        .chat-bubble { padding: 12px 18px; border-radius: 1.5rem; font-size: 13px; max-width: 80%; }
+        ::-webkit-scrollbar { width: 0px; }
+    </style>
+</head>
+<body>
+
+    <div id="authScreen" class="fixed inset-0 bg-[#05060b] z-[300] flex flex-col justify-center px-10 transition-transform duration-700">
+        <div class="text-center mb-10">
+            <h1 class="text-4xl font-black text-white tracking-[0.3em] uppercase">nOte pace</h1>
+        </div>
+        <div id="loginForm" class="space-y-5">
+            <input id="logEmail" type="email" placeholder="البريد الإلكتروني" class="auth-input">
+            <button onclick="handleAuth('login')" class="w-full accent-gradient py-5 rounded-[1.5rem] font-bold text-white uppercase">دخول</button>
+            <p class="text-center text-gray-500 text-[13px]">ليس لديك حساب؟ <span onclick="toggleAuth('signup')" class="text-purple-500 cursor-pointer font-bold">أنشئ حساباً</span></p>
+        </div>
+        <div id="signupForm" class="space-y-5 hidden">
+            <div class="flex justify-center mb-4">
+                <div class="w-24 h-24 rounded-[2.5rem] glass border-2 border-dashed border-white/10 flex items-center justify-center cursor-pointer overflow-hidden relative" onclick="document.getElementById('regPhoto').click()">
+                    <img id="regPrev" src="" class="hidden w-full h-full object-cover">
+                    <i id="regIcon" class="fa-solid fa-camera text-gray-700 text-xl"></i>
+                    <input type="file" id="regPhoto" class="hidden" onchange="previewUserPhoto(this, 'regPrev', 'regIcon')">
+                </div>
+            </div>
+            <input id="regName" type="text" placeholder="اسم المستخدم الكامل" class="auth-input">
+            <input id="regEmail" type="email" placeholder="البريد الإلكتروني" class="auth-input">
+            <button onclick="handleAuth('signup')" class="w-full bg-white text-black py-5 rounded-[1.5rem] font-bold uppercase">إنشاء حساب</button>
+            <p class="text-center text-gray-500 text-[13px]">لديك حساب؟ <span onclick="toggleAuth('login')" class="text-purple-500 cursor-pointer font-bold">سجل دخول</span></p>
+        </div>
+    </div>
+
+    <div id="mainApp" class="opacity-0 transition-opacity duration-1000 max-w-md mx-auto">
+        <header class="flex justify-between items-center px-6 py-8 sticky top-0 bg-[#05060b]/90 backdrop-blur-lg z-40">
+            <h1 class="text-xl font-black text-white tracking-[0.2em]">nOte pace</h1>
+            <div class="flex items-center gap-5">
+                <i class="fa-solid fa-magnifying-glass text-xl text-gray-400" onclick="openLayer('searchLayer')"></i>
+                <div onclick="openLayer('profilePage')" class="w-10 h-10 rounded-2xl glass p-1 border border-white/10">
+                    <img id="barAv" src="" class="w-full h-full object-cover rounded-xl">
+                </div>
+            </div>
+        </header>
+
+        <div class="px-6 mb-10">
+            <div class="glass rounded-[2.5rem] p-6">
+                <textarea id="noteText" placeholder="بماذا تفكر؟ ارفع ريلز..." class="w-full bg-transparent border-none outline-none text-[16px] h-12 resize-none placeholder:text-gray-700"></textarea>
+                <div id="vidBox" class="hidden mb-4"><video id="vidPrev" controls></video></div>
+                <div class="flex justify-between items-center pt-4 border-t border-white/5">
+                    <input type="file" id="vidUp" accept="video/*" class="hidden" onchange="previewVideo(this)">
+                    <i class="fa-solid fa-video text-gray-500 text-xl cursor-pointer" onclick="document.getElementById('vidUp').click()"></i>
+                    <button onclick="publishPost()" class="accent-gradient text-white px-8 py-2.5 rounded-xl text-[13px] font-bold">نـشر</button>
+                </div>
+            </div>
+        </div>
+        <div id="feed" class="px-6 space-y-10 pb-32"></div>
+    </div>
+
+    <div id="searchLayer" class="page-layer p-10">
+        <div class="flex items-center gap-4 mb-10">
+            <i class="fa-solid fa-arrow-right text-xl text-gray-400" onclick="closeLayer('searchLayer')"></i>
+            <input id="searchInput" type="text" placeholder="ابحث لمراسلة الأصدقاء..." class="flex-1 bg-transparent border-b border-white/10 outline-none py-2 text-white" oninput="liveSearch()">
+        </div>
+        <div id="searchResults" class="space-y-4"></div>
+    </div>
+
+    <div id="chatLayer" class="page-layer flex flex-col">
+        <div class="p-6 border-b border-white/5 flex items-center gap-4">
+            <i class="fa-solid fa-arrow-right text-gray-400" onclick="closeLayer('chatLayer')"></i>
+            <div class="w-10 h-10 rounded-xl glass p-0.5"><img id="chatAv" src="" class="w-full h-full object-cover rounded-lg"></div>
+            <span id="chatTitle" class="font-bold text-white"></span>
+        </div>
+        <div id="chatMessages" class="flex-1 p-6 space-y-4 overflow-y-auto"></div>
+        <div class="p-6 glass flex gap-4 items-center">
+            <input id="chatInput" type="text" placeholder="اكتب رسالتك..." class="flex-1 bg-transparent outline-none">
+            <i class="fa-solid fa-paper-plane text-purple-500 text-xl cursor-pointer" onclick="sendMessage()"></i>
+        </div>
+    </div>
+
+    <div id="profilePage" class="page-layer p-10 text-center">
+        <i class="fa-solid fa-arrow-right text-xl text-gray-400 float-right" onclick="closeLayer('profilePage')"></i>
+        <div class="mt-20 space-y-8">
+            <div class="relative inline-block cursor-pointer" onclick="document.getElementById('editPhotoUp').click()">
+                <img id="profImg" src="" class="w-32 h-32 rounded-[3rem] mx-auto object-cover glass border-2 border-white/10">
+                <div class="absolute bottom-2 right-2 bg-purple-500 w-8 h-8 rounded-full flex items-center justify-center border-4 border-[#05060b]"><i class="fa-solid fa-camera text-[10px] text-white"></i></div>
+                <input type="file" id="editPhotoUp" class="hidden" onchange="previewUserPhoto(this, 'profImg', null)">
+            </div>
+            <input id="editName" type="text" class="auth-input text-center font-bold">
+            <button onclick="saveProfile()" class="w-full accent-gradient py-4 rounded-2xl font-bold uppercase">حفظ التغييرات</button>
+            <button onclick="location.reload()" class="w-full text-red-500 font-bold py-2">تسجيل خروج</button>
+        </div>
+    </div>
+
+    <div id="commentLayer" class="page-layer p-10 flex flex-col">
+        <i class="fa-solid fa-xmark text-xl text-gray-400 mb-8" onclick="closeLayer('commentLayer')"></i>
+        <div id="fullCommentList" class="flex-1 space-y-6 overflow-y-auto mb-6"></div>
+        <div class="glass p-5 rounded-[2rem] flex gap-4"><input id="newCommentTxt" type="text" placeholder="اكتب تعليقك..." class="flex-1 bg-transparent outline-none"><i class="fa-solid fa-paper-plane text-purple-500 text-xl cursor-pointer" onclick="submitComment()"></i></div>
+    </div>
+
+    <script>
+        let userData = { name: "خالد", avatar: "https://via.placeholder.com/150", isVerified: true };
+        let postsData = {}; 
+        let mockUsers = [
+            {name: "المالك", av: "https://via.placeholder.com/150/7c3aed/ffffff?text=M"},
+            {name: "أحمد", av: "https://via.placeholder.com/150/2563eb/ffffff?text=A"},
+            {name: "سارة", av: "https://via.placeholder.com/150/db2777/ffffff?text=S"}
+        ];
+        let currentVid = null, activePostId = null;
+
+        function toggleAuth(mode) {
+            document.getElementById('loginForm').classList.toggle('hidden', mode === 'signup');
+            document.getElementById('signupForm').classList.toggle('hidden', mode === 'login');
+        }
+
+        function previewUserPhoto(input, imgId, iconId) {
+            if (input.files && input.files[0]) {
+                const r = new FileReader();
+                r.onload = e => {
+                    userData.avatar = e.target.result;
+                    document.getElementById(imgId).src = e.target.result;
+                    document.getElementById(imgId).classList.remove('hidden');
+                    if(iconId) document.getElementById(iconId).classList.add('hidden');
+                    updateUI();
+                };
+                r.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function handleAuth(type) {
+            const email = type === 'login' ? document.getElementById('logEmail').value : document.getElementById('regEmail').value;
+            if(!email) return alert("يرجى إدخال البريد");
+            if(type === 'signup') userData.name = document.getElementById('regName').value || "مستخدم";
+            if(email === "amorylegaend@gmail.com") userData.name = "المالك";
+            
+            document.getElementById('authScreen').style.transform = 'translateY(-100%)';
+            document.getElementById('mainApp').style.opacity = '1';
+            updateUI();
+        }
+
+        function updateUI() {
+            document.getElementById('barAv').src = userData.avatar;
+            document.getElementById('profImg').src = userData.avatar;
+            document.getElementById('editName').value = userData.name;
+        }
+
+        function liveSearch() {
+            const q = document.getElementById('searchInput').value.toLowerCase();
+            const res = document.getElementById('searchResults');
+            if(!q) { res.innerHTML = ''; return; }
+            const filtered = mockUsers.filter(u => u.name.toLowerCase().includes(q));
+            res.innerHTML = filtered.map(u => `
+                <div class="glass p-4 rounded-2xl flex items-center justify-between">
+                    <div class="flex items-center gap-3">
+                        <img src="${u.av}" class="w-10 h-10 rounded-xl">
+                        <span class="text-white font-bold">${u.name} <i class="fa-solid fa-circle-check text-blue-500 text-[10px]"></i></span>
+                    </div>
+                    <button onclick="startChat('${u.name}', '${u.av}')" class="text-purple-500 text-[12px] font-bold">مراسلة</button>
+                </div>
+            `).join('');
+        }
+
+        function startChat(name, av) {
+            document.getElementById('chatTitle').innerText = name;
+            document.getElementById('chatAv').src = av;
+            document.getElementById('chatMessages').innerHTML = `<div class="text-center text-gray-700 text-[11px] mt-10">بدأت المحادثة مع ${name}</div>`;
+            openLayer('chatLayer');
+        }
+
+        function sendMessage() {
+            const txt = document.getElementById('chatInput').value;
+            if(!txt) return;
+            const msg = `<div class="chat-bubble accent-gradient text-white mr-auto">${txt}</div>`;
+            document.getElementById('chatMessages').insertAdjacentHTML('beforeend', msg);
+            document.getElementById('chatInput').value = '';
+        }
+
+        function previewVideo(i) {
+            if (i.files && i.files[0]) {
+                const r = new FileReader();
+                r.onload = e => { currentVid = e.target.result; document.getElementById('vidPrev').src = currentVid; document.getElementById('vidBox').classList.remove('hidden'); };
+                r.readAsDataURL(i.files[0]);
+            }
+        }
+
+        function publishPost() {
+            const txt = document.getElementById('noteText').value;
+            if(!txt && !currentVid) return;
+            const id = Date.now();
+            postsData[id] = { comments: [] };
+            const postHtml = `
+                <div id="post-${id}" class="glass p-6 rounded-[2.5rem] border border-white/5">
+                    <div class="flex items-center gap-4 mb-5">
+                        <img src="${userData.avatar}" class="w-10 h-10 rounded-xl object-cover">
+                        <span class="text-white font-bold text-[16px]">${userData.name} <i class="fa-solid fa-circle-check text-blue-500 text-[14px]"></i></span>
+                    </div>
+                    <p class="leading-relaxed mb-4 text-gray-300 text-[15px]">${txt}</p>
+                    ${currentVid ? `<video src="${currentVid}" controls></video>` : ''}
+                    <div class="flex gap-8 mt-6 mb-4 text-gray-500">
+                        <div onclick="toggleLike(this)" class="cursor-pointer"><i class="fa-solid fa-heart"></i> <span class="l-count">0</span></div>
+                        <div onclick="openComments(${id})" class="cursor-pointer"><i class="fa-solid fa-comment"></i> <span class="c-count">0</span></div>
+                    </div>
+                    <div id="latest-comm-${id}" class="hidden border-t border-white/5 pt-4 text-[13px] text-gray-400">
+                        <div class="last-comm-text mb-1"></div>
+                        <div class="text-blue-500 font-bold cursor-pointer" onclick="openComments(${id})">المزيد...</div>
+                    </div>
+                </div>`;
+            document.getElementById('feed').insertAdjacentHTML('afterbegin', postHtml);
+            document.getElementById('noteText').value = ''; document.getElementById('vidBox').classList.add('hidden'); currentVid = null;
+        }
+
+        function toggleLike(el) {
+            const icon = el.querySelector('i'); const count = el.querySelector('.l-count');
+            let val = parseInt(count.innerText);
+            if(icon.classList.contains('text-red-500')) { icon.classList.remove('text-red-500'); count.innerText = val - 1; }
+            else { icon.classList.add('text-red-500'); count.innerText = val + 1; }
+        }
+
+        function openComments(id) {
+            activePostId = id; const list = document.getElementById('fullCommentList'); list.innerHTML = '';
+            postsData[id].comments.forEach(c => {
+                list.innerHTML += `<div class="glass p-4 rounded-2xl flex justify-between"><div><span class="text-white font-bold">${c.user}:</span> ${c.text}</div><i class="fa-solid fa-heart text-[10px]" onclick="this.classList.toggle('text-red-500')"></i></div>`;
+            });
+            openLayer('commentLayer');
+        }
+
+        function submitComment() {
+            const txt = document.getElementById('newCommentTxt').value; if(!txt) return;
+            postsData[activePostId].comments.push({ user: userData.name, text: txt });
+            const container = document.getElementById(`latest-comm-${activePostId}`); container.classList.remove('hidden');
+            container.querySelector('.last-comm-text').innerHTML = `<span class="text-white font-bold">${userData.name}:</span> ${txt}`;
+            document.querySelector(`#post-${activePostId} .c-count`).innerText = postsData[activePostId].comments.length;
+            document.getElementById('newCommentTxt').value = ''; openComments(activePostId);
+        }
+
+        function saveProfile() { userData.name = document.getElementById('editName').value; updateUI(); alert("تم حفظ الملف الشخصي!"); }
+        function openLayer(id) { document.getElementById(id).classList.add('show-layer'); }
+        function closeLayer(id) { document.getElementById(id).classList.remove('show-layer'); }
+    </script>
+</body>
+</html>
